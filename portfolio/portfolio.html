@@ -245,7 +245,7 @@
   .company-work strong,
   .intro strong { color: var(--title); font-weight: 700; }
   .p-thumb {
-    width: 310px; min-height: 120px; max-height: 420px;
+    width: 310px; max-height: 420px;
     border-radius: var(--radius-sm);
     background: var(--priority-bg);
     display: flex; align-items: center; justify-content: center;
@@ -254,9 +254,8 @@
     transition: height 0.3s ease;
   }
   .p-thumb img {
-    max-width: 100%; max-height: 100%; object-fit: contain;
-    position: absolute; top: 50%; left: 50%;
-    transform: translate(-50%, -50%);
+    width: 100%; height: auto;
+    position: absolute; top: 0; left: 0;
     opacity: 0; transition: opacity 0.5s ease;
   }
   .p-thumb img.active { opacity: 1; }
@@ -285,17 +284,28 @@
     position: relative; max-width: 90vw; max-height: 90vh;
     display: flex; align-items: center; justify-content: center;
   }
-  .lightbox-wrap img { max-width: 100%; max-height: 86vh; border-radius: 8px; box-shadow: 0 20px 60px rgba(0,0,0,.3); object-fit: contain; }
-  .lightbox-close, .lightbox-prev, .lightbox-next {
+  .lightbox-wrap img {
+    max-width: 100%; max-height: 86vh; border-radius: 8px;
+    box-shadow: 0 20px 60px rgba(0,0,0,.3); object-fit: contain;
+    transition: transform .2s ease; will-change: transform;
+    cursor: grab; user-select: none; -webkit-user-drag: none;
+  }
+  .lightbox-wrap img.dragging { cursor: grabbing; transition: none; }
+  .lightbox-close, .lightbox-prev, .lightbox-next, .zoom-btn {
     position: absolute; background: rgba(255,255,255,.15); border: none;
     color: #fff; cursor: pointer; border-radius: 50%;
     width: 44px; height: 44px; display: flex; align-items: center; justify-content: center;
-    transition: background .2s;
+    font-size: 20px; transition: background .2s;
   }
-  .lightbox-close:hover, .lightbox-prev:hover, .lightbox-next:hover { background: rgba(255,255,255,.3); }
-  .lightbox-close { top: -52px; right: 0; }
+  .lightbox-close:hover, .lightbox-prev:hover, .lightbox-next:hover, .zoom-btn:hover { background: rgba(255,255,255,.3); }
+  .lightbox-close { top: 20px; right: 20px; }
   .lightbox-prev { left: 20px; top: 50%; transform: translateY(-50%); }
   .lightbox-next { right: 20px; top: 50%; transform: translateY(-50%); }
+  .zoom-controls {
+    position: absolute; top: 76px; right: 20px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .zoom-controls .zoom-btn { position: static; }
   .lightbox-counter { position: absolute; bottom: -36px; left: 50%; transform: translateX(-50%); color: #fff; font-size: 14px; }
 
   /* ========== 页脚 ========== */
@@ -332,6 +342,7 @@
     .lightbox-prev { left: 10px; }
     .lightbox-next { right: 10px; }
     .lightbox-close { top: 10px; right: 10px; }
+    .zoom-controls { top: 62px; right: 10px; }
 
     .tl-left { width: 20px; }
     .tl-marker { width: 14px; height: 14px; }
@@ -404,9 +415,14 @@
 </footer>
 
 <div class="lightbox-overlay" id="lightbox" onclick="closeLightbox(event)">
+  <button class="lightbox-close" onclick="closeLightbox()" aria-label="关闭">✕</button>
+  <div class="zoom-controls">
+    <button class="zoom-btn" onclick="zoomIn()" aria-label="放大">＋</button>
+    <button class="zoom-btn" onclick="zoomOut()" aria-label="缩小">－</button>
+    <button class="zoom-btn" onclick="resetZoom()" aria-label="重置" style="font-size:14px;">1:1</button>
+  </div>
   <button class="lightbox-prev" onclick="prevImage(); event.stopPropagation();" aria-label="上一张">‹</button>
   <div class="lightbox-wrap" onclick="event.stopPropagation()">
-    <button class="lightbox-close" onclick="closeLightbox()" aria-label="关闭">✕</button>
     <img id="lightbox-img" src="" alt="">
     <div class="lightbox-counter" id="lightbox-counter"></div>
   </div>
@@ -494,8 +510,9 @@ function adjustThumbSizes() {
     const setHeight = () => {
       if (!img.naturalWidth || !img.naturalHeight) return;
       const ratio = img.naturalHeight / img.naturalWidth;
+      /* 以宽度为主：高度 = 宽度 × 图片比例，过长时限制上限（底部裁剪） */
       let h = 310 * ratio;
-      h = Math.max(120, Math.min(420, h));
+      h = Math.min(420, h);
       container.style.height = h + "px";
     };
     if (img.complete && img.naturalWidth) {
@@ -663,6 +680,67 @@ function switchDim(dim) {
 
 /* ========== 图片灯箱 ========== */
 let lightboxState = { projectId: null, index: 0 };
+let zoomState = { zoom: 1, x: 0, y: 0 };
+const ZOOM_MIN = 0.5, ZOOM_MAX = 6, ZOOM_STEP = 1.25;
+
+const lightboxImg = document.getElementById("lightbox-img");
+
+function applyZoom() {
+  lightboxImg.style.transform = `translate(${zoomState.x}px, ${zoomState.y}px) scale(${zoomState.zoom})`;
+}
+
+function resetZoom() {
+  zoomState = { zoom: 1, x: 0, y: 0 };
+  applyZoom();
+}
+
+function zoomIn() {
+  zoomState.zoom = Math.min(ZOOM_MAX, zoomState.zoom * ZOOM_STEP);
+  applyZoom();
+}
+
+function zoomOut() {
+  zoomState.zoom = Math.max(ZOOM_MIN, zoomState.zoom / ZOOM_STEP);
+  if (zoomState.zoom === 1) { zoomState.x = 0; zoomState.y = 0; }
+  applyZoom();
+}
+
+lightboxImg.addEventListener("wheel", (e) => {
+  if (!document.getElementById("lightbox").classList.contains("active")) return;
+  e.preventDefault();
+  if (e.deltaY < 0) zoomIn(); else zoomOut();
+}, { passive: false });
+
+lightboxImg.addEventListener("dblclick", (e) => {
+  e.preventDefault();
+  e.stopPropagation();
+  if (zoomState.zoom > 1) {
+    resetZoom();
+  } else {
+    zoomState.zoom = 2.5;
+    applyZoom();
+  }
+});
+
+/* 拖拽平移（放大后） */
+let dragging = false, dragStart = { x: 0, y: 0, ox: 0, oy: 0 };
+lightboxImg.addEventListener("mousedown", (e) => {
+  if (zoomState.zoom <= 1) return;
+  dragging = true;
+  lightboxImg.classList.add("dragging");
+  dragStart = { x: e.clientX, y: e.clientY, ox: zoomState.x, oy: zoomState.y };
+  e.preventDefault();
+});
+window.addEventListener("mousemove", (e) => {
+  if (!dragging) return;
+  zoomState.x = dragStart.ox + (e.clientX - dragStart.x);
+  zoomState.y = dragStart.oy + (e.clientY - dragStart.y);
+  applyZoom();
+});
+window.addEventListener("mouseup", () => {
+  dragging = false;
+  lightboxImg.classList.remove("dragging");
+});
 
 function openLightbox(event, projectId, index) {
   event.stopPropagation();
@@ -683,6 +761,7 @@ function openLightbox(event, projectId, index) {
 function closeLightbox() {
   document.getElementById("lightbox").classList.remove("active");
   document.body.style.overflow = "";
+  resetZoom();
 }
 
 function updateLightbox() {
@@ -691,6 +770,7 @@ function updateLightbox() {
   const img = p.images[lightboxState.index];
   document.getElementById("lightbox-img").src = img;
   document.getElementById("lightbox-counter").textContent = `${lightboxState.index + 1} / ${p.images.length}`;
+  resetZoom();
 }
 
 function nextImage() {
