@@ -226,9 +226,12 @@
   .project-card.open .project-body { grid-template-rows: 1fr; }
   .project-body-inner {
     min-height: 0; overflow: hidden;
+    display: flex; gap: 24px; flex-wrap: wrap;
+  }
+  /* 仅在展开时显示分隔线与间距，收缩态保持干净 */
+  .project-card.open .project-body-inner {
     padding-top: 20px; margin-top: 20px;
     border-top: 1px solid var(--line);
-    display: flex; gap: 24px; flex-wrap: wrap;
   }
   .p-fields { flex: 2 1 0; min-width: 260px; display: grid; gap: 14px; align-content: start; }
   .field { display: grid; gap: 6px; }
@@ -269,6 +272,17 @@
     text-decoration: none; font-weight: 700;
   }
   .p-link:hover { text-decoration: underline; }
+
+  /* 鼠标悬停项目卡片时的提示 */
+  .hover-tip {
+    position: fixed; left: 0; top: 0; display: none;
+    background: rgba(24, 50, 75, 0.92); color: #fff;
+    font-size: 12px; font-weight: 500; line-height: 1;
+    padding: 7px 11px; border-radius: 6px;
+    pointer-events: none; z-index: 900;
+    white-space: nowrap; box-shadow: 0 4px 14px rgba(24,50,75,.2);
+    transform: translate(14px, 16px);
+  }
 
   /* ========== 图片灯箱 ========== */
   .lightbox-overlay {
@@ -426,6 +440,8 @@
   </div>
   <button class="lightbox-next" onclick="nextImage(); event.stopPropagation();" aria-label="下一张">›</button>
 </div>
+
+<div class="hover-tip" id="hover-tip">点击查看项目详情</div>
 
 <script>
 /* ==========================================================
@@ -810,6 +826,25 @@ window.addEventListener("resize", () => {
     if (Object.keys(DATA).length) adjustThumbSizes();
   }, 150);
 });
+
+/* ========== 项目卡片悬停提示：点击查看项目详情 ========== */
+const hoverTip = document.getElementById("hover-tip");
+function hideHoverTip() { hoverTip.style.display = "none"; }
+document.addEventListener("mousemove", (e) => {
+  const card = e.target.closest(".project-card");
+  const onInteractive = e.target.closest(".p-thumb, .p-link");
+  const lbOpen = document.getElementById("lightbox").classList.contains("active");
+  if (card && !onInteractive && !lbOpen) {
+    hoverTip.style.left = e.clientX + "px";
+    hoverTip.style.top = e.clientY + "px";
+    hoverTip.style.display = "block";
+  } else {
+    hideHoverTip();
+  }
+});
+window.addEventListener("mouseout", (e) => { if (!e.relatedTarget) hideHoverTip(); });
+window.addEventListener("blur", hideHoverTip);
+window.addEventListener("scroll", hideHoverTip, { passive: true });
 
 loadData();
 </script>
