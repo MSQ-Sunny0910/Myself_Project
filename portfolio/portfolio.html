@@ -834,7 +834,7 @@ document.addEventListener("mousemove", (e) => {
   const card = e.target.closest(".project-card");
   const onInteractive = e.target.closest(".p-thumb, .p-link");
   const lbOpen = document.getElementById("lightbox").classList.contains("active");
-  if (card && !onInteractive && !lbOpen) {
+  if (card && !card.classList.contains("open") && !onInteractive && !lbOpen) {
     hoverTip.style.left = e.clientX + "px";
     hoverTip.style.top = e.clientY + "px";
     hoverTip.style.display = "block";
