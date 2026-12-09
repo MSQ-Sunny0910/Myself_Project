@@ -229,7 +229,7 @@
     border-top: 1px solid var(--line);
     display: flex; gap: 24px; flex-wrap: wrap;
   }
-  .p-fields { flex: 1; min-width: 260px; display: grid; gap: 14px; }
+  .p-fields { flex: 1 1 0; min-width: 260px; display: grid; gap: 14px; align-content: start; }
   .field { display: grid; gap: 6px; }
   .field-label {
     display: inline-flex; align-items: center; gap: 8px;
@@ -245,17 +245,14 @@
   .company-work strong,
   .intro strong { color: var(--title); font-weight: 700; }
   .p-thumb {
-    width: 310px; max-height: 420px;
+    flex: 1 1 0; min-width: 260px; align-self: stretch;
     border-radius: var(--radius-sm);
-    background: var(--priority-bg);
-    display: flex; align-items: center; justify-content: center;
-    color: var(--primary); font-size: 13px; flex-shrink: 0;
+    background: var(--surface);
+    color: var(--primary); font-size: 13px;
     overflow: hidden; position: relative; cursor: pointer;
-    transition: height 0.3s ease;
   }
   .p-thumb img {
-    width: 100%; height: auto;
-    position: absolute; top: 0; left: 0;
+    position: absolute;
     opacity: 0; transition: opacity 0.5s ease;
   }
   .p-thumb img.active { opacity: 1; }
@@ -337,7 +334,7 @@
     .section-head { flex-direction: column; align-items: flex-start; }
     .project-summary { flex-direction: column; }
     .p-meta-right { width: 100%; justify-content: space-between; }
-    .p-thumb { width: 100%; }
+    .p-thumb { flex: 1 1 100%; min-height: 160px; }
     .footer-inner { flex-direction: column; text-align: center; }
     .lightbox-prev { left: 10px; }
     .lightbox-next { right: 10px; }
@@ -505,21 +502,29 @@ function startThumbCarousel() {
 
 function adjustThumbSizes() {
   document.querySelectorAll(".p-thumb").forEach(container => {
-    const img = container.querySelector(".thumb-slide.active") || container.querySelector(".thumb-slide");
-    if (!img) return;
-    const setHeight = () => {
-      if (!img.naturalWidth || !img.naturalHeight) return;
-      const ratio = img.naturalHeight / img.naturalWidth;
-      /* 以宽度为主：高度 = 宽度 × 图片比例，过长时限制上限（底部裁剪） */
-      let h = 310 * ratio;
-      h = Math.min(420, h);
-      container.style.height = h + "px";
-    };
-    if (img.complete && img.naturalWidth) {
-      setHeight();
-    } else {
-      img.onload = setHeight;
-    }
+    const boxW = container.clientWidth;
+    container.querySelectorAll(".thumb-slide").forEach(img => {
+      const apply = () => {
+        if (!img.naturalWidth) return;
+        if (img.naturalWidth < boxW) {
+          /* 图片比框窄：保持原始尺寸（不放大），水平+垂直居中 */
+          img.style.width = "auto";
+          img.style.height = "auto";
+          img.style.top = "50%";
+          img.style.left = "50%";
+          img.style.transform = "translate(-50%, -50%)";
+        } else {
+          /* 图片比框宽：缩放至框宽，顶部对齐、不居中 */
+          img.style.width = "100%";
+          img.style.height = "auto";
+          img.style.top = "0";
+          img.style.left = "0";
+          img.style.transform = "none";
+        }
+      };
+      if (img.complete && img.naturalWidth) apply();
+      else img.onload = apply;
+    });
   });
 }
 
@@ -793,6 +798,14 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "Escape") closeLightbox();
   if (e.key === "ArrowRight") nextImage();
   if (e.key === "ArrowLeft") prevImage();
+});
+
+let resizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (Object.keys(DATA).length) adjustThumbSizes();
+  }, 150);
 });
 
 loadData();
