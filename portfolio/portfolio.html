@@ -204,6 +204,7 @@
   .tag-keyword { background: var(--keyword-bg); color: var(--keyword-text); }
   .p-role {
     font-size: 14px; color: var(--muted); margin-top: 6px;
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
   }
   .p-company {
     font-size: 13px; color: var(--muted); font-weight: 400; margin-left: 6px;
@@ -229,7 +230,7 @@
     border-top: 1px solid var(--line);
     display: flex; gap: 24px; flex-wrap: wrap;
   }
-  .p-fields { flex: 1 1 0; min-width: 260px; display: grid; gap: 14px; align-content: start; }
+  .p-fields { flex: 2 1 0; min-width: 260px; display: grid; gap: 14px; align-content: start; }
   .field { display: grid; gap: 6px; }
   .field-label {
     display: inline-flex; align-items: center; gap: 8px;
@@ -264,8 +265,8 @@
   }
   .p-link {
     display: inline-flex; align-items: center; gap: 4px;
-    margin-top: 6px; font-size: 14px; color: var(--primary);
-    text-decoration: none; font-weight: 500;
+    font-size: 14px; color: var(--primary);
+    text-decoration: none; font-weight: 700;
   }
   .p-link:hover { text-decoration: underline; }
 
@@ -531,7 +532,10 @@ function adjustThumbSizes() {
 function renderDetailLink(p) {
   const detail = (p.detail || "").trim();
   if (!detail || detail === "#") return "";
-  return `<a class="p-link" href="${detail}" target="_blank" rel="noopener">查看项目详情 ↗</a>`;
+  const rawLabel = (p.detailLabel === undefined || p.detailLabel === null) ? "查看项目详情" : String(p.detailLabel).trim();
+  const label = rawLabel || "查看项目详情";
+  const safeLabel = label.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<a class="p-link" href="${detail}" target="_blank" rel="noopener">${safeLabel} ↗</a>`;
 }
 
 function projectCard(cp, isLast, showCompany) {
@@ -548,7 +552,7 @@ function projectCard(cp, isLast, showCompany) {
           <div class="project-title-row">
             <span class="p-name">${p.name}</span>${companyTag}
           </div>
-          <div class="p-role">${timeRole}</div>
+          <div class="p-role"><span>${timeRole}</span>${renderDetailLink(p)}</div>
         </div>
         <div class="p-meta-right">
           <div class="p-keywords">${kws}</div>
@@ -562,7 +566,6 @@ function projectCard(cp, isLast, showCompany) {
           <div class="field"><div class="field-label">项目背景</div><div class="field-value">${mdToHtml(p.background)}</div></div>
           <div class="field"><div class="field-label">工作内容</div><div class="field-value">${mdToHtml(p.responsibility)}</div></div>
           <div class="field"><div class="field-label">关键成果 / 数据</div><div class="field-value result">${mdToHtml(p.achievement)}</div></div>
-          ${renderDetailLink(p)}
         </div>
         ${renderThumb(p)}
       </div>
